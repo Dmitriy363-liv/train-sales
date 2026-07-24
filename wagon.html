@@ -1,0 +1,385 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система учёта продаж</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root { --blue: #1a73e8; --green: #28a745; --red: #dc3545; --orange: #ff9800; --teal: #009688; --purple: #7c3aed; --bg: #f0f2f5; --card: #fff; --border: #e0e0e0; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); min-height: 100vh; }
+        .container { max-width: 1300px; margin: 0 auto; padding: 20px; }
+        .header { background: #1a73e8; color: white; padding: 16px 24px; text-align: center; font-size: 22px; font-weight: bold; border-radius: 10px; margin-bottom: 20px; position: relative; }
+        .header .back-btn { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        .card { background: var(--card); padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px; }
+        h2 { color: #1a73e8; margin-bottom: 12px; font-size: 18px; } h3 { color: #555; margin-bottom: 10px; font-size: 14px; }
+        label { display: block; font-weight: 600; color: #555; margin-bottom: 4px; font-size: 12px; }
+        input, select, textarea { width: 100%; padding: 8px 12px; border: 2px solid #ddd; border-radius: 6px; font-size: 13px; margin-bottom: 10px; }
+        textarea { resize: vertical; font-family: inherit; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; margin: 3px; display: inline-flex; align-items: center; gap: 4px; }
+        .btn-blue { background: #1a73e8; color: white; } .btn-green { background: #28a745; color: white; }
+        .btn-red { background: #dc3545; color: white; } .btn-orange { background: #ff9800; color: white; }
+        .btn-teal { background: #009688; color: white; } .btn-purple { background: #7c3aed; color: white; }
+        .btn-outline { background: white; color: #1a73e8; border: 2px solid #1a73e8; }
+        .btn-lg { padding: 12px 28px; font-size: 15px; } .btn-sm { padding: 4px 10px; font-size: 11px; } .btn-xs { padding: 3px 7px; font-size: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th, td { padding: 5px 7px; border: 1px solid #ddd; text-align: center; }
+        th { background: #f5f7fa; font-weight: 700; font-size: 10px; }
+        .hidden { display: none !important; }
+        .tabs { display: flex; flex-wrap: wrap; margin-bottom: 0; }
+        .tab { flex: 1; min-width: 65px; padding: 10px 4px; text-align: center; cursor: pointer; background: #e8eaed; border: none; font-weight: 600; font-size: 9px; }
+        .tab.active { background: white; color: #1a73e8; border-bottom: 3px solid #1a73e8; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+        .badge-green { background: #d4edda; color: #155724; } .badge-red { background: #f8d7da; color: #721c24; }
+        .input-table { width: 100%; padding: 4px; text-align: center; border: 1px solid #ddd; border-radius: 3px; font-size: 11px; margin: 0; }
+        .receipt-cell input { width: 100px; padding: 6px; text-align: center; margin: 3px auto; display: block; }
+        .receipt-sum { font-weight: bold; font-size: 16px; color: #155724; background: #e8f5e9; }
+        .ppv-cell { font-weight: bold; font-size: 14px; color: #1a73e8; }
+        .checkbox-item { display: flex; align-items: center; gap: 6px; padding: 4px 6px; cursor: pointer; font-size: 12px; }
+        .checkbox-item:hover { background: #f5f7fa; }
+        .checkbox-item input[type="checkbox"] { width: auto; margin: 0; }
+        .issue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .scroll-list { max-height: 400px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: 8px; }
+        .wagon-chip { background: #e8f0fe; padding: 8px 14px; border-radius: 20px; font-weight: bold; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; }
+        .wagon-chip:hover { background: #d0e0fa; transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .report-card { border: 2px solid #1a73e8; }
+        @media (max-width: 768px) { .issue-grid { grid-template-columns: 1fr; } }
+        @media print { body { background: white; } .btn, .tabs, .back-btn { display: none !important; } .card { box-shadow: none; border: 1px solid #ccc; } }
+    </style>
+</head>
+<body>
+<div class="container">
+
+<!-- ВЫБОР РОЛИ -->
+<div id="role-select">
+    <div class="header">🚂 Система учёта продаж</div>
+    <div class="card" style="text-align:center;"><h2>Выберите режим</h2>
+        <button class="btn btn-blue btn-lg" onclick="showConductor()">🎫 Я проводник</button>
+        <button class="btn btn-orange btn-lg" onclick="showAdminLogin()">🔐 Администратор</button>
+    </div>
+</div>
+
+<!-- ПРОВОДНИК -->
+<div id="conductor-page" class="hidden">
+    <div class="header"><button class="back-btn" onclick="goHome()">◀ На главную</button>🎫 Проводник — Ввод продаж</div>
+    <div id="cond-wagon-select" class="card" style="text-align:center;">
+        <h2>Выберите вагон</h2>
+        <select id="condWagonSelect" style="max-width:400px;margin:0 auto;"><option value="">-- Выберите --</option></select>
+        <br><button class="btn btn-blue btn-lg" onclick="loadCondWagon()">➡️ Далее</button>
+        <p id="cond-error" style="color:red;font-weight:bold;margin-top:8px;"></p>
+    </div>
+    <div id="cond-sales" class="hidden">
+        <div class="card">
+            <h2>🚃 Вагон: <span id="cond-wagon-name"></span></h2>
+            <div style="overflow-x:auto;"><table><thead><tr><th>№</th><th>Категория</th><th>Наименование</th><th>Вес</th><th>Цена</th><th>Выдано</th><th>Продано</th><th>Сумма</th></tr></thead><tbody id="cond-products"></tbody><tfoot><tr style="background:#f0f7ff;font-weight:bold;"><td colspan="7">ИТОГО:</td><td id="cond-total" style="color:#1a73e8;">0 ₽</td></tr></tfoot></table></div>
+            <button class="btn btn-green btn-lg" onclick="submitCond()">📤 Отправить</button>
+            <button class="btn btn-outline" onclick="backCond()">◀ Назад</button>
+        </div>
+        <div id="cond-cashless" class="card hidden"><h3>💰 Оплаты</h3><p>Безнал: <b id="cond-cashless-val">0 ₽</b></p><p>Наличные: <b id="cond-cash-val" style="color:#28a745;font-size:18px;">0 ₽</b></p></div>
+    </div>
+</div>
+
+<!-- АДМИНИСТРАТОР -->
+<div id="admin-page" class="hidden">
+    <div class="header"><button class="back-btn" onclick="goHome()">◀ На главную</button>🔐 Администратор</div>
+    <div class="tabs">
+        <button class="tab active" onclick="admTab('wagons')">🚃 Вагоны</button>
+        <button class="tab" onclick="admTab('nomen')">📋 Номенкл.</button>
+        <button class="tab" onclick="admTab('cats')">📁 Категор.</button>
+        <button class="tab" onclick="admTab('issue')">📦 Выдача</button>
+        <button class="tab" onclick="admTab('receipts')">🧾 Чеки</button>
+        <button class="tab" onclick="admTab('import')">📥 Импорт</button>
+        <button class="tab" onclick="admTab('report')">📊 Отчёт</button>
+        <button class="tab" onclick="admTab('ppv')">📋 ППВ</button>
+        <button class="tab" onclick="goHome()">🚪 Выход</button>
+    </div>
+
+    <!-- ВАГОНЫ -->
+    <div id="tab-wagons" class="card">
+        <h2>➕ Добавить вагон</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <input type="number" id="newWagonNum" placeholder="Порядковый №" style="width:120px;">
+            <input type="text" id="newWagonBoard" placeholder="Бортовой №" style="width:150px;">
+            <button class="btn btn-blue" onclick="addWagon()">➕ Добавить</button>
+        </div>
+        <h3>Список вагонов (нажмите для просмотра накладной)</h3>
+        <div id="wagons-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        <div id="wagon-report-area"></div>
+    </div>
+
+    <!-- НОМЕНКЛАТУРА -->
+    <div id="tab-nomen" class="card hidden"><h2>📋 Номенклатура</h2><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;"><div><label>Фильтр:</label><select id="nomenFilter" onchange="renderNomen()" style="width:200px;"><option value="">Все категории</option></select></div><button class="btn btn-blue" onclick="addNomen()">➕ Добавить</button></div><div style="overflow-x:auto;margin-top:10px;"><table><thead><tr><th>Категория</th><th>Наименование</th><th>Вес</th><th>Цена</th><th>Выдано</th><th>✕</th></tr></thead><tbody id="nomen-list"></tbody></table></div></div>
+
+    <!-- КАТЕГОРИИ -->
+    <div id="tab-cats" class="card hidden"><h2>📁 Категории</h2><div style="display:flex;gap:8px;"><input type="text" id="newCatName" placeholder="Новая"><button class="btn btn-purple" onclick="addCat()">➕</button></div><div id="cats-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div></div>
+
+    <!-- ВЫДАЧА -->
+    <div id="tab-issue" class="card hidden"><h2>📦 Выдача товаров на вагоны</h2><p style="color:#777;margin-bottom:12px;">1. Отметьте товары → 2. Укажите количество → 3. Выберите вагоны → 4. Нажмите «Выдать»</p><div class="issue-grid"><div><h3>Товары</h3><label class="checkbox-item"><input type="checkbox" id="issueSelectAll" onchange="toggleAllProducts()"> <b>Выбрать все</b></label><select id="issueCatFilter" onchange="renderIssueProducts()"><option value="">Все категории</option></select><div class="scroll-list" id="issue-products-list"></div><label style="margin-top:10px;">Количество (шт):</label><input type="number" id="issueQuantity" value="10" min="1" style="width:120px;"></div><div><h3>Вагоны</h3><label class="checkbox-item"><input type="checkbox" id="issueAllWagons" onchange="toggleAllWagons()"> <b>Все вагоны</b></label><div class="scroll-list" id="issue-wagons-list"></div></div></div><button class="btn btn-green btn-lg" onclick="confirmIssue()" style="margin-top:16px;">✅ Выдать</button><p id="issue-status" style="margin-top:8px;"></p></div>
+
+    <!-- ЧЕКИ -->
+    <div id="tab-receipts" class="card hidden"><h2>🧾 Чеки (безналичная оплата)</h2><p style="color:#777;margin-bottom:12px;">Enter — переход вниз.</p><div style="overflow-x:auto;" id="receipts-table-container"></div><button class="btn btn-outline btn-sm" onclick="addReceiptRow()" style="margin-top:8px;">➕ Строку</button></div>
+
+    <!-- ИМПОРТ -->
+    <div id="tab-import" class="card hidden"><h2>📥 Импорт товаров</h2><p style="color:#777;margin-bottom:8px;">Цена через запятую: <i>Чай, 75</i></p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><div style="flex:1;min-width:180px;"><label>Категория:</label><select id="importCat"><option value="">-- Выберите --</option></select></div><div style="flex:1;min-width:120px;"><label>Вес/Объём:</label><input type="text" id="importWeight" placeholder="2 гр"></div></div><label>Список:</label><textarea id="importText" rows="8" style="width:100%;padding:10px;border:2px solid #ddd;border-radius:8px;font-size:13px;" placeholder="Чай Гринфилд, 75
+Кофе, 150"></textarea><button class="btn btn-blue" onclick="previewImport()">👁 Предпросмотр</button><div id="import-preview" style="margin-top:12px;"></div><button class="btn btn-green btn-lg hidden" id="importConfirmBtn" onclick="confirmImport()">✅ Добавить всё</button><p id="import-status" style="margin-top:8px;"></p></div>
+
+    <!-- ОТЧЁТ -->
+    <div id="tab-report" class="card hidden"><h2>📊 Агентский отчёт</h2><button class="btn btn-teal" onclick="exportRep()">📥 Excel</button><button class="btn btn-blue" onclick="window.print()">🖨️ Печать</button><div id="report-content" style="overflow-x:auto;margin-top:10px;"></div></div>
+
+    <!-- ППВ -->
+    <div id="tab-ppv" class="card hidden"><h2>📋 Ведомость ППВ</h2><button class="btn btn-teal" onclick="exportPPV()">📥 Excel</button><button class="btn btn-blue" onclick="window.print()">🖨️ Печать</button><div id="ppv-content" style="overflow-x:auto;margin-top:10px;"></div></div>
+</div>
+</div>
+
+<script>
+var PWD = 'admin123';
+var CAT_ORDER = ['Чай', 'Непродовольственные товары', 'Продовольственные товары', 'Кофейные напитки из кофе-машин', 'Мороженое', 'Открытки / Лотерея'];
+var data = { wagons: [], nomen: [], cats: CAT_ORDER.slice(), receipts: {}, sales: {}, nextId: 1 };
+var importPreviewItems = [];
+
+function save() { localStorage.setItem('trainV14', JSON.stringify(data)); }
+function load() { var r = localStorage.getItem('trainV14'); if (r) data = JSON.parse(r); }
+load();
+
+// ==================== НАВИГАЦИЯ ====================
+function goHome() { document.getElementById('role-select').classList.remove('hidden'); document.getElementById('conductor-page').classList.add('hidden'); document.getElementById('admin-page').classList.add('hidden'); }
+
+function showConductor() {
+    document.getElementById('role-select').classList.add('hidden');
+    document.getElementById('conductor-page').classList.remove('hidden');
+    document.getElementById('cond-wagon-select').classList.remove('hidden');
+    document.getElementById('cond-sales').classList.add('hidden');
+    document.getElementById('cond-error').textContent = '';
+    var s = document.getElementById('condWagonSelect');
+    s.innerHTML = '<option value="">-- Выберите --</option>';
+    data.wagons.filter(function(w) { return !w.done; }).forEach(function(w) {
+        s.innerHTML += '<option value="' + w.num + '">' + w.name + '</option>';
+    });
+}
+
+function showAdminLogin() {
+    var p = prompt('Пароль:');
+    if (p === PWD) {
+        document.getElementById('role-select').classList.add('hidden');
+        document.getElementById('conductor-page').classList.add('hidden');
+        document.getElementById('admin-page').classList.remove('hidden');
+        admTab('wagons');
+    } else if (p !== null) alert('❌ Неверно');
+}
+
+function admTab(t) {
+    ['tab-wagons','tab-nomen','tab-cats','tab-issue','tab-receipts','tab-import','tab-report','tab-ppv'].forEach(function(id) { document.getElementById(id).classList.add('hidden'); });
+    document.getElementById('tab-'+t).classList.remove('hidden');
+    document.querySelectorAll('.tab').forEach(function(tb) { tb.classList.remove('active'); });
+    var tabs = document.querySelectorAll('.tab');
+    var map = {'wagons':0,'nomen':1,'cats':2,'issue':3,'receipts':4,'import':5,'report':6,'ppv':7};
+    if (map[t] !== undefined) tabs[map[t]].classList.add('active');
+    if (t === 'wagons') { renderWagons(); closeWagonReport(); }
+    if (t === 'nomen') renderNomen();
+    if (t === 'cats') renderCats();
+    if (t === 'issue') renderIssueTab();
+    if (t === 'receipts') renderReceiptsTable();
+    if (t === 'import') { var sel = document.getElementById('importCat'); sel.innerHTML = '<option value="">-- Выберите --</option>'; data.cats.forEach(function(c) { sel.innerHTML += '<option value="'+c+'">'+c+'</option>'; }); document.getElementById('import-preview').innerHTML = ''; document.getElementById('importConfirmBtn').classList.add('hidden'); document.getElementById('import-status').textContent = ''; }
+    if (t === 'report') genReport();
+    if (t === 'ppv') genPPV();
+}
+
+// ==================== ПРОВОДНИК ====================
+function loadCondWagon() {
+    var n = parseInt(document.getElementById('condWagonSelect').value);
+    var err = document.getElementById('cond-error'); err.textContent = '';
+    if (!n) { err.textContent = 'Выберите вагон'; return; }
+    var w = data.wagons.find(function(w) { return w.num === n; });
+    if (!w || w.done) { err.textContent = 'Недоступен'; return; }
+    document.getElementById('cond-wagon-name').textContent = w.name;
+    document.getElementById('cond-wagon-select').classList.add('hidden');
+    document.getElementById('cond-sales').classList.remove('hidden');
+    var tb = document.getElementById('cond-products'); tb.innerHTML = '';
+    var total = 0;
+    var sorted = data.nomen.slice().sort(function(a,b) {
+        var ia = CAT_ORDER.indexOf(a.cat), ib = CAT_ORDER.indexOf(b.cat);
+        if (ia < 0) ia = 999; if (ib < 0) ib = 999; return ia - ib;
+    });
+    sorted.forEach(function(p, idx) {
+        var i = data.nomen.indexOf(p);
+        var iss = (p.issuedBy && p.issuedBy[n] !== undefined) ? p.issuedBy[n] : p.issued;
+        if (iss <= 0) return;
+        var sold = (data.sales[n] && data.sales[n][i] !== undefined) ? data.sales[n][i] : 0;
+        var sum = sold * p.price; total += sum;
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>'+(idx+1)+'</td><td>'+(p.cat||'')+'</td><td>'+p.name+'</td><td>'+(p.weight||'')+'</td><td>'+p.price+' ₽</td><td>'+iss+'</td><td><input type="text" class="input-table" value="'+sold+'" onchange="updCond('+n+','+i+',this.value,'+p.price+')"></td><td style="font-weight:bold;color:#1a73e8;" id="cs'+n+'_'+i+'">'+sum.toFixed(2)+' ₽</td>';
+        tb.appendChild(tr);
+    });
+    document.getElementById('cond-total').textContent = total.toFixed(2)+' ₽';
+    var rec = data.receipts[n];
+    if (rec && rec.ok) {
+        document.getElementById('cond-cashless').classList.remove('hidden');
+        document.getElementById('cond-cashless-val').textContent = rec.sum.toFixed(2)+' ₽';
+        var cash = total - rec.sum;
+        document.getElementById('cond-cash-val').textContent = (cash>=0?cash.toFixed(2):'0.00')+' ₽';
+    } else { document.getElementById('cond-cashless').classList.add('hidden'); }
+    setTimeout(function() {
+        var inputs = document.querySelectorAll('#cond-products input');
+        inputs.forEach(function(inp, idx, all) { inp.addEventListener('keydown', function(e) { if (e.key==='Enter') { e.preventDefault(); var next=all[idx+1]; if(next) next.focus(); } }); });
+    }, 100);
+}
+
+function updCond(n, i, v, price) {
+    var sold = parseFloat(v.replace(',','.')) || 0;
+    var p = data.nomen[i];
+    var iss = (p.issuedBy && p.issuedBy[n] !== undefined) ? p.issuedBy[n] : p.issued;
+    if (sold > iss) { alert('Максимум: '+iss); return; }
+    if (!data.sales[n]) data.sales[n] = {};
+    data.sales[n][i] = sold; save();
+    document.getElementById('cs'+n+'_'+i).textContent = (sold*price).toFixed(2)+' ₽';
+    var total = 0;
+    data.nomen.forEach(function(p,j) { var s = (data.sales[n]&&data.sales[n][j])?data.sales[n][j]:0; total += s*p.price; });
+    document.getElementById('cond-total').textContent = total.toFixed(2)+' ₽';
+    var rec = data.receipts[n];
+    if (rec && rec.ok) {
+        document.getElementById('cond-cashless-val').textContent = rec.sum.toFixed(2)+' ₽';
+        var cash = total - rec.sum;
+        document.getElementById('cond-cash-val').textContent = (cash>=0?cash.toFixed(2):'0.00')+' ₽';
+    }
+}
+
+function submitCond() {
+    var n = parseInt(document.getElementById('condWagonSelect').value);
+    if (!confirm('Отправить?')) return;
+    var w = data.wagons.find(function(w) { return w.num === n; });
+    if (w) { w.done = true; save(); alert('✅ Отправлено'); }
+    document.getElementById('cond-sales').classList.add('hidden');
+    document.getElementById('cond-wagon-select').classList.remove('hidden');
+    showConductor();
+}
+
+function backCond() { document.getElementById('cond-sales').classList.add('hidden'); document.getElementById('cond-wagon-select').classList.remove('hidden'); }
+
+// ==================== ВАГОНЫ ====================
+function addWagon() {
+    var n = parseInt(document.getElementById('newWagonNum').value);
+    var b = document.getElementById('newWagonBoard').value.trim();
+    if (!n || !b) return;
+    if (data.wagons.find(function(w) { return w.num === n; })) return;
+    data.wagons.push({ num: n, board: b, name: n+' '+b, done: false });
+    data.wagons.sort(function(a,b) { return a.num - b.num; });
+    document.getElementById('newWagonNum').value = ''; document.getElementById('newWagonBoard').value = '';
+    if (!data.receipts[n]) data.receipts[n] = { items: [], ok: false, sum: 0 };
+    save(); renderWagons();
+}
+
+function delWagon(n) { if (!confirm('Удалить?')) return; data.wagons = data.wagons.filter(function(w) { return w.num !== n; }); delete data.receipts[n]; delete data.sales[n]; save(); renderWagons(); closeWagonReport(); }
+function togWagon(n) { var w = data.wagons.find(function(w) { return w.num === n; }); if (w) { w.done = !w.done; save(); renderWagons(); } }
+
+function renderWagons() {
+    var wl = document.getElementById('wagons-list'); wl.innerHTML = '';
+    data.wagons.forEach(function(w) {
+        var s = document.createElement('span');
+        s.className = 'wagon-chip';
+        s.innerHTML = w.name + ' <span class="badge '+(w.done?'badge-red':'badge-green')+'">'+(w.done?'Отпр':'Ок')+'</span>';
+        s.onclick = function() { showWagonReport(w.num); };
+        var btns = document.createElement('span');
+        btns.innerHTML = ' <span onclick="event.stopPropagation();togWagon('+w.num+')" style="cursor:pointer;color:#ff9800;" title="Блок/разблок">↻</span> <span onclick="event.stopPropagation();delWagon('+w.num+')" style="cursor:pointer;color:#dc3545;" title="Удалить">✕</span>';
+        s.appendChild(btns);
+        wl.appendChild(s);
+    });
+}
+
+function showWagonReport(n) {
+    var w = data.wagons.find(function(w) { return w.num === n; });
+    if (!w) return;
+    var area = document.getElementById('wagon-report-area');
+    var html = '<div class="card report-card" id="wagon-report-card"><div style="display:flex;justify-content:space-between;align-items:center;"><h2>📋 Накладная: ' + w.name + '</h2><button class="btn btn-red btn-sm" onclick="closeWagonReport()">✕ Закрыть</button></div>';
+    html += '<table><thead><tr><th>№</th><th>Категория</th><th>Наименование</th><th>Цена</th><th>Выдано</th><th>Продано</th><th>Остаток</th><th>Сумма</th></tr></thead><tbody>';
+    var totalIssued = 0, totalSold = 0, totalSum = 0;
+    var sorted = data.nomen.slice().sort(function(a,b) {
+        var ia = CAT_ORDER.indexOf(a.cat), ib = CAT_ORDER.indexOf(b.cat);
+        if (ia < 0) ia = 999; if (ib < 0) ib = 999; return ia - ib;
+    });
+    var rowNum = 0;
+    sorted.forEach(function(p) {
+        var i = data.nomen.indexOf(p);
+        var iss = (p.issuedBy && p.issuedBy[n] !== undefined) ? p.issuedBy[n] : p.issued;
+        if (iss <= 0) return;
+        rowNum++;
+        var sold = (data.sales[n] && data.sales[n][i] !== undefined) ? data.sales[n][i] : 0;
+        var rest = iss - sold;
+        var sum = sold * p.price;
+        totalIssued += iss; totalSold += sold; totalSum += sum;
+        html += '<tr><td>'+rowNum+'</td><td>'+p.cat+'</td><td>'+p.name+'</td><td>'+p.price+' ₽</td><td>'+iss+'</td><td><b>'+sold+'</b></td><td style="color:'+(rest>0?'#28a745':'#dc3545')+'"><b>'+rest+'</b></td><td style="font-weight:bold;color:#1a73e8;">'+sum.toFixed(2)+' ₽</td></tr>';
+    });
+    html += '<tr style="background:#f0f7ff;font-weight:bold;"><td colspan="4">ИТОГО:</td><td>'+totalIssued+'</td><td>'+totalSold+'</td><td>'+(totalIssued-totalSold)+'</td><td style="color:#1a73e8;">'+totalSum.toFixed(2)+' ₽</td></tr>';
+    html += '</tbody></table>';
+    html += '<p style="margin-top:8px;">Статус: <span class="badge '+(w.done?'badge-red':'badge-green')+'">'+(w.done?'Отправлен':'Доступен для редактирования')+'</span></p>';
+    html += '</div>';
+    area.innerHTML = html;
+    document.getElementById('wagon-report-card').scrollIntoView({ behavior: 'smooth' });
+}
+
+function closeWagonReport() { document.getElementById('wagon-report-area').innerHTML = ''; }
+
+// ==================== НОМЕНКЛАТУРА ====================
+function addNomen() { var c = document.getElementById('nomenFilter').value || data.cats[0] || ''; data.nomen.push({ id: data.nextId++, cat: c, name: 'Новый товар', weight: '', price: 0, issued: 0, issuedBy: {} }); save(); renderNomen(); }
+function updNomen(id, field, val) { var p = data.nomen.find(function(p) { return p.id === id; }); if (!p) return; p[field] = (field==='price'||field==='issued') ? (parseFloat(val.replace(',','.'))||0) : val; save(); }
+function delNomen(id) { if (!confirm('Удалить?')) return; data.nomen = data.nomen.filter(function(p) { return p.id !== id; }); save(); renderNomen(); }
+
+function renderNomen() {
+    var sel = document.getElementById('nomenFilter'); var cur = sel.value;
+    sel.innerHTML = '<option value="">Все категории</option>';
+    data.cats.forEach(function(c) { sel.innerHTML += '<option value="'+c+'" '+(cur===c?'selected':'')+'>'+c+'</option>'; });
+    sel.value = cur;
+    var tb = document.getElementById('nomen-list'); tb.innerHTML = '';
+    var filtered = cur ? data.nomen.filter(function(p) { return p.cat === cur; }) : data.nomen;
+    filtered.forEach(function(p) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td><select class="input-table" onchange="updNomen('+p.id+',&quot;cat&quot;,this.value)">'+data.cats.map(function(c) { return '<option '+(p.cat===c?'selected':'')+'>'+c+'</option>'; }).join('')+'</select></td><td><input type="text" class="input-table" value="'+p.name.replace(/"/g,'&quot;')+'" onchange="updNomen('+p.id+',&quot;name&quot;,this.value)" style="text-align:left;"></td><td><input type="text" class="input-table" value="'+(p.weight||'')+'" onchange="updNomen('+p.id+',&quot;weight&quot;,this.value)" style="width:60px;"></td><td><input type="text" class="input-table" value="'+p.price+'" onchange="updNomen('+p.id+',&quot;price&quot;,this.value)" style="width:80px;"></td><td><input type="number" class="input-table" value="'+p.issued+'" onchange="updNomen('+p.id+',&quot;issued&quot;,this.value)" style="width:60px;"></td><td><button class="btn btn-red btn-sm" onclick="delNomen('+p.id+')">✕</button></td>';
+        tb.appendChild(tr);
+    });
+}
+
+// ==================== КАТЕГОРИИ ====================
+function addCat() { var n = document.getElementById('newCatName').value.trim(); if (!n || data.cats.indexOf(n)>=0) return; data.cats.push(n); document.getElementById('newCatName').value = ''; save(); renderCats(); }
+function delCat(name) { if (!confirm('Удалить «'+name+'»?')) return; data.cats = data.cats.filter(function(c) { return c !== name; }); save(); renderCats(); }
+function renderCats() { var el = document.getElementById('cats-list'); el.innerHTML = ''; data.cats.forEach(function(c) { var s = document.createElement('span'); s.style.cssText = 'background:#e8f0fe;padding:5px 10px;border-radius:15px;font-size:12px;font-weight:bold;display:inline-flex;align-items:center;gap:5px;'; s.innerHTML = c + ' <span onclick="delCat(\''+c.replace(/'/g,"\\'")+'\')" style="cursor:pointer;color:#dc3545;">✕</span>'; el.appendChild(s); }); }
+
+// ==================== ВЫДАЧА ====================
+function renderIssueTab() { var cs = document.getElementById('issueCatFilter'); cs.innerHTML = '<option value="">Все категории</option>'; data.cats.forEach(function(c) { cs.innerHTML += '<option value="'+c+'">'+c+'</option>'; }); renderIssueProducts(); renderIssueWagons(); }
+function renderIssueProducts() { var fc = document.getElementById('issueCatFilter').value; var list = document.getElementById('issue-products-list'); list.innerHTML = ''; var filtered = fc ? data.nomen.filter(function(p) { return p.cat === fc; }) : data.nomen; filtered.forEach(function(p) { var idx = data.nomen.indexOf(p); var d = document.createElement('div'); d.className = 'checkbox-item'; d.innerHTML = '<input type="checkbox" class="issue-product-cb" data-idx="'+idx+'"> <span>'+p.name+' ('+p.cat+')</span>'; list.appendChild(d); }); document.getElementById('issueSelectAll').checked = false; }
+function toggleAllProducts() { var ch = document.getElementById('issueSelectAll').checked; document.querySelectorAll('.issue-product-cb').forEach(function(cb) { cb.checked = ch; }); }
+function renderIssueWagons() { var list = document.getElementById('issue-wagons-list'); list.innerHTML = ''; data.wagons.forEach(function(w) { var d = document.createElement('div'); d.className = 'checkbox-item'; d.innerHTML = '<input type="checkbox" class="issue-wagon-cb" data-wagon="'+w.num+'"> <span>'+w.name+'</span>'; list.appendChild(d); }); document.getElementById('issueAllWagons').checked = false; }
+function toggleAllWagons() { var ch = document.getElementById('issueAllWagons').checked; document.querySelectorAll('.issue-wagon-cb').forEach(function(cb) { cb.checked = ch; }); }
+function confirmIssue() { var qty = parseInt(document.getElementById('issueQuantity').value) || 0; if (qty <= 0) { alert('Укажите количество'); return; } var sp = []; document.querySelectorAll('.issue-product-cb:checked').forEach(function(cb) { sp.push(parseInt(cb.dataset.idx)); }); if (sp.length === 0) { alert('Выберите товары'); return; } var sw = []; document.querySelectorAll('.issue-wagon-cb:checked').forEach(function(cb) { sw.push(parseInt(cb.dataset.wagon)); }); if (sw.length === 0) { alert('Выберите вагоны'); return; } sp.forEach(function(idx) { var p = data.nomen[idx]; if (!p.issuedBy) p.issuedBy = {}; sw.forEach(function(wn) { p.issuedBy[wn] = (p.issuedBy[wn]||0) + qty; }); }); save(); document.getElementById('issue-status').innerHTML = '<span style="color:green;">✅ Выдано: '+qty+' шт. × '+sp.length+' товаров на '+sw.length+' вагонов</span>'; renderIssueProducts(); }
+
+// ==================== ЧЕКИ ====================
+function renderReceiptsTable() { var c = document.getElementById('receipts-table-container'); var wags = data.wagons; if (wags.length === 0) { c.innerHTML = '<p style="color:#888;">Нет вагонов.</p>'; return; } var mr = 0; wags.forEach(function(w) { var r = data.receipts[w.num]; if (r && r.items.length > mr) mr = r.items.length; }); if (mr < 5) mr = 5; var h = '<table><thead><tr><th>№</th>'; wags.forEach(function(w) { h += '<th>'+w.name+'</th>'; }); h += '</tr></thead><tbody>'; for (var i=0; i<mr; i++) { h += '<tr><td><strong>Чек '+(i+1)+'</strong></td>'; wags.forEach(function(w) { var r = data.receipts[w.num]; var v = (r&&r.items[i]!==undefined)?r.items[i]:''; h += '<td class="receipt-cell"><input type="text" value="'+v+'" placeholder="0" onchange="updReceiptCell('+w.num+','+i+',this.value)"></td>'; }); h += '</tr>'; } h += '<tr class="receipt-sum"><td><strong>ИТОГО:</strong></td>'; wags.forEach(function(w) { var r = data.receipts[w.num]; h += '<td><strong>'+(r?r.sum.toFixed(2):'0.00')+' ₽</strong></td>'; }); h += '</tr>'; h += '<tr><td><strong>Статус:</strong></td>'; wags.forEach(function(w) { var r = data.receipts[w.num]; var ok = r&&r.ok; h += '<td><span class="badge '+(ok?'badge-green':'badge-red')+'">'+(ok?'✅':'⚠️')+'</span><br><button class="btn '+(ok?'btn-orange':'btn-green')+' btn-xs" onclick="'+(ok?'editReceipt('+w.num+')':'confirmReceipt('+w.num+')')+'" style="margin-top:4px;">'+(ok?'✏️ Ред.':'✅ Без/нал верный')+'</button></td>'; }); h += '</tr></tbody></table>'; c.innerHTML = h; setTimeout(function() { var ins = document.querySelectorAll('#receipts-table-container input'); ins.forEach(function(inp,idx,all) { inp.addEventListener('keydown',function(e) { if(e.key==='Enter'){e.preventDefault();var nx=all[idx+1];if(nx)nx.focus();} }); }); }, 100); }
+function updReceiptCell(wn, i, v) { if (!data.receipts[wn]) data.receipts[wn] = { items:[], ok:false, sum:0 }; var r = data.receipts[wn]; while (r.items.length <= i) r.items.push(0); r.items[i] = parseFloat(v.replace(',','.'))||0; r.sum = r.items.reduce(function(s,a) { return s+a; }, 0); save(); renderReceiptsTable(); }
+function addReceiptRow() { data.wagons.forEach(function(w) { if (!data.receipts[w.num]) data.receipts[w.num] = { items:[], ok:false, sum:0 }; data.receipts[w.num].items.push(0); }); save(); renderReceiptsTable(); }
+function confirmReceipt(wn) { var r = data.receipts[wn]; if (!r || r.items.every(function(a) { return a===0; })) { alert('Добавьте чеки'); return; } r.ok = true; save(); renderReceiptsTable(); alert('✅ Подтверждено'); }
+function editReceipt(wn) { if (data.receipts[wn]) { data.receipts[wn].ok = false; save(); renderReceiptsTable(); alert('✏️ Можно редактировать'); } }
+
+// ==================== ИМПОРТ ====================
+function previewImport() { var text = document.getElementById('importText').value.trim(); var cat = document.getElementById('importCat').value; var weight = document.getElementById('importWeight').value.trim(); if (!text) { alert('Вставьте список'); return; } if (!cat) { alert('Выберите категорию'); return; } importPreviewItems = []; text.split('\n').filter(function(l) { return l.trim().length>0; }).forEach(function(line) { var trimmed = line.trim(); var name = trimmed; var price = 0; var match = trimmed.match(/^(.*?)[,\t]\s*(\d+[\.,]?\d*)\s*$/); if (match) { name = match[1].trim(); price = parseFloat(match[2].replace(',','.'))||0; } else { var parts = trimmed.split(/\s+/); var lp = parts[parts.length-1]; if (/^\d+[\.,]?\d*$/.test(lp) && parts.length>1) { price = parseFloat(lp.replace(',','.'))||0; name = parts.slice(0,-1).join(' '); } } importPreviewItems.push({ name:name, cat:cat, weight:weight, price:price }); }); renderImportTable(); }
+function renderImportTable() { var h = '<table><thead><tr><th>№</th><th>Наименование</th><th>Категория</th><th>Вес</th><th>Цена</th></tr></thead><tbody>'; importPreviewItems.forEach(function(item,i) { h += '<tr><td>'+(i+1)+'</td><td><input type="text" class="input-table" value="'+item.name.replace(/"/g,'&quot;')+'" onchange="updateImportItem('+i+',&quot;name&quot;,this.value)" style="text-align:left;"></td><td><select class="input-table" onchange="updateImportItem('+i+',&quot;cat&quot;,this.value)">'+data.cats.map(function(c) { return '<option '+(item.cat===c?'selected':'')+'>'+c+'</option>'; }).join('')+'</select></td><td><input type="text" class="input-table" value="'+(item.weight||'')+'" onchange="updateImportItem('+i+',&quot;weight&quot;,this.value)" style="width:70px;"></td><td><input type="text" class="input-table" value="'+item.price+'" onchange="updateImportItem('+i+',&quot;price&quot;,this.value)" style="width:80px;"></td></tr>'; }); h += '</tbody></table>'; document.getElementById('import-preview').innerHTML = h; document.getElementById('importConfirmBtn').classList.remove('hidden'); document.getElementById('import-status').textContent = 'Найдено: '+importPreviewItems.length+' товаров.'; setTimeout(function() { var ins = document.querySelectorAll('#import-preview input'); ins.forEach(function(inp,idx,all) { inp.addEventListener('keydown',function(e) { if(e.key==='Enter'){e.preventDefault();var nx=all[idx+1];if(nx)nx.focus();} }); }); }, 100); }
+function updateImportItem(i, f, v) { if (f==='price') importPreviewItems[i][f] = parseFloat(v.replace(',','.'))||0; else importPreviewItems[i][f] = v; }
+function confirmImport() { if (importPreviewItems.length===0) return; importPreviewItems.forEach(function(item) { data.nomen.push({ id: data.nextId++, cat: item.cat, name: item.name, weight: item.weight, price: item.price, issued: 0, issuedBy: {} }); }); save(); document.getElementById('import-status').innerHTML = '<span style="color:green;">✅ Добавлено: '+importPreviewItems.length+' товаров</span>'; document.getElementById('importConfirmBtn').classList.add('hidden'); document.getElementById('importText').value = ''; document.getElementById('import-preview').innerHTML = ''; importPreviewItems = []; }
+
+// ==================== ОТЧЁТ ====================
+function genReport() { var el = document.getElementById('report-content'); var h = '<table><thead><tr><th>Наименование</th><th>Вес</th><th>Цена</th>'; data.wagons.forEach(function(w) { h += '<th>'+w.name+'</th>'; }); h += '<th>Всего</th><th>Сумма</th></tr></thead><tbody>'; data.cats.forEach(function(cat) { h += '<tr style="background:#dce8fa;font-weight:bold;"><td colspan="'+(3+data.wagons.length+2)+'">'+cat+'</td></tr>'; data.nomen.filter(function(p) { return p.cat===cat; }).forEach(function(p) { var idx = data.nomen.indexOf(p); var ts = 0; h += '<tr><td>'+p.name+'</td><td>'+(p.weight||'')+'</td><td>'+p.price+' ₽</td>'; data.wagons.forEach(function(w) { var s = (data.sales[w.num]&&data.sales[w.num][idx]!==undefined)?data.sales[w.num][idx]:0; ts += s; h += '<td><b>'+s+'</b></td>'; }); h += '<td><b>'+ts+'</b></td><td style="color:#1a73e8;font-weight:bold;">'+(ts*p.price).toFixed(2)+' ₽</td></tr>'; }); }); h += '</tbody></table>'; el.innerHTML = h; }
+function exportRep() { genReport(); var tbl = document.querySelector('#report-content table'); if (!tbl) return; var htm = '<html><head><meta charset="UTF-8"></head><body><h2>Агентский отчёт</h2>'+tbl.outerHTML+'</body></html>'; var b = new Blob([htm],{type:'application/vnd.ms-excel;charset=utf-8'}); var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'otchet.xls'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
+
+// ==================== ППВ ====================
+function genPPV() { var el = document.getElementById('ppv-content'); var h = '<table><thead><tr><th>Вагон</th>'; data.cats.forEach(function(c) { h += '<th>'+c+'</th>'; }); h += '<th>ИТОГО</th></tr></thead><tbody>'; data.wagons.forEach(function(w) { h += '<tr><td><strong>'+w.name+'</strong></td>'; var rt = 0; data.cats.forEach(function(cat) { var cs = 0; data.nomen.filter(function(p) { return p.cat===cat; }).forEach(function(p) { var idx = data.nomen.indexOf(p); var s = (data.sales[w.num]&&data.sales[w.num][idx]!==undefined)?data.sales[w.num][idx]:0; cs += s*p.price; }); rt += cs; h += '<td class="ppv-cell">'+cs.toFixed(2)+'</td>'; }); h += '<td class="ppv-cell" style="color:#28a745;">'+rt.toFixed(2)+'</td></tr>'; }); h += '</tbody></table>'; el.innerHTML = h; }
+function exportPPV() { genPPV(); var tbl = document.querySelector('#ppv-content table'); if (!tbl) return; var htm = '<html><head><meta charset="UTF-8"></head><body><h2>Ведомость ППВ</h2>'+tbl.outerHTML+'</body></html>'; var b = new Blob([htm],{type:'application/vnd.ms-excel;charset=utf-8'}); var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'ppv.xls'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
+
+// ==================== ИНИЦИАЛИЗАЦИЯ ====================
+if (data.wagons.length === 0 && data.nomen.length === 0) {
+    data.wagons = [{num:1,board:'001-12345',name:'1 001-12345',done:false},{num:2,board:'002-12346',name:'2 002-12346',done:false},{num:3,board:'003-12347',name:'3 003-12347',done:false}];
+    data.cats = CAT_ORDER.slice(); data.nextId = 1;
+    [['Чай','Чай "Гринфилд" чёрный (с бергамотом)','2 гр',75],['Чай','Чай "Гринфилд" зелёный','1,8 гр',75],['Непродовольственные товары','Беруши','',30],['Непродовольственные товары','Маска санитарно-гигиеническая','',15],['Продовольственные товары','Вода «Черноголовка» 0,5 л','0,5',110],['Продовольственные товары','Сахар 5 г','0,005',5],['Кофейные напитки из кофе-машин','Капсула Lavazza Firma','',200],['Мороженое','Мороженое пломбир','80 г',150],['Открытки / Лотерея','Лотерейный билет','',100]].forEach(function(d){data.nomen.push({id:data.nextId++,cat:d[0],name:d[1],weight:d[2],price:d[3],issued:10,issuedBy:{}});});
+    data.wagons.forEach(function(w){data.receipts[w.num]={items:[0,0,0,0,0],ok:false,sum:0};}); save();
+}
+load();
+</script>
+</body>
+</html>
